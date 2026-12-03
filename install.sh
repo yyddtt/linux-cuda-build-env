@@ -13,16 +13,39 @@ else
     (( $# == 1 || $# == 2 )) || { echo "Usage: bash install.sh DOWNLOAD_DIR [NEW_VENV_DIR]" >&2; exit 2; }
     files=$(realpath -e -- "$1")
     env_dir=$(realpath -m -- "${2:-$HOME/beihang}")
-    python=${PYTHON311:-python3.11}
-    if [[ -z ${PYTHON311:-} ]] && ! command -v python3.11 >/dev/null; then
-        python=python
-    fi
 fi
 cuda=${CUDA_HOME:-/usr/local/cuda-12.8}
 if [[ -z ${CUDA_HOME:-} ]] && command -v nvcc >/dev/null; then
     cuda=$(dirname "$(dirname "$(realpath -e -- "$(command -v nvcc)")")")
 fi
 unset PYTHONHOME PYTHONPATH CMAKE_TOOLCHAIN_FILE CMAKE_PREFIX_PATH
+for tool in gcc g++ dpkg-deb; do
+    command -v "$tool" >/dev/null || { echo "Missing system tool: $tool" >&2; exit 1; }
+done
+nvcc_version=$("$cuda/bin/nvcc" --version)
+printf '%s\n' "$nvcc_version"
+if [[ $nvcc_version != *"release 12.8,"* ]]; then
+    echo "CUDA Toolkit 12.8 required" >&2
+    exit 1
+fi
+work=$(mktemp -d)
+created_env=
+cleanup() {
+    rm -rf -- "$work"
+    if [[ -n $created_env ]]; then rm -rf -- "$created_env"; fi
+}
+trap cleanup EXIT
+if [[ $active == false ]]; then
+    (cd -- "$files" && awk -F '\t' 'NR > 1 { print $4 "  " $3 }' "$root/dependencies.tsv" |
+        sha256sum --check --quiet --strict -)
+    mkdir -p -- "$(dirname "$env_dir")"
+    mkdir -- "$env_dir"
+    created_env=$env_dir
+    runtime="$env_dir/.beihang-python"
+    mkdir -- "$runtime"
+    tar -xzf "$files/cpython-3.11.14-linux-x86_64.tar.gz" -C "$runtime" --strip-components=1
+    python=${PYTHON311:-"$runtime/bin/python3.11"}
+fi
 "$python" - "$active" "$env_dir" <<'PY_CHECK'
 import platform, sys
 from pathlib import Path
@@ -33,28 +56,14 @@ if sys.platform != "linux" or platform.machine() != "x86_64":
 if sys.argv[1] == "true" and (sys.prefix == sys.base_prefix or Path(sys.prefix).resolve() != Path(sys.argv[2])):
     raise SystemExit("Activate a Python venv before using --active")
 PY_CHECK
-for tool in gcc g++ dpkg-deb; do
-    command -v "$tool" >/dev/null || { echo "Missing system tool: $tool" >&2; exit 1; }
-done
-nvcc_version=$("$cuda/bin/nvcc" --version)
-printf '%s\n' "$nvcc_version"
-if [[ $nvcc_version != *"release 12.8,"* ]]; then
-    echo "CUDA Toolkit 12.8 required" >&2
-    exit 1
-fi
 if [[ $active == true ]]; then
     "$python" "$root/download.py" "$files"
 else
-    "$python" "$root/download.py" --check-only "$files"
-    mkdir -p -- "$(dirname "$env_dir")"
-    mkdir -- "$env_dir"
     "$python" -m venv "$env_dir"
 fi
 python="$env_dir/bin/python"
 export PATH="$env_dir/bin:$cuda/bin:$PATH"
 export PIP_CONFIG_FILE=/dev/null PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONNOUSERSITE=1
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
 awk -F '\t' '$3 ~ /\.whl$/ { print $1 "==" $2 " --hash=sha256:" $4 }' \
     "$root/dependencies.tsv" > "$work/requirements.txt"
 "$python" -m pip install --no-index --no-cache-dir --find-links "$files" \
@@ -79,4 +88,5 @@ cmake --install "$work/hull-build"
 "$python" "$root/portable.py" "$env_dir" "$files/cpython-3.11.14-linux-x86_64.tar.gz" "$cuda"
 "$python" -m pip check
 "$python" -c 'import numpy, scipy, trimesh, pxr.Usd, collada, PIL, onnx, matplotlib, pynvml; print("Python imports OK")'
+created_env=
 printf 'Activate for building: source %q\n' "$env_dir/build-env.sh"

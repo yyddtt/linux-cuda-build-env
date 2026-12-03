@@ -14,7 +14,7 @@ if [[ -z ${PYTHON311:-} ]] && ! command -v python3.11 >/dev/null; then
     python=python
 fi
 unset PYTHONHOME PYTHONPATH CMAKE_TOOLCHAIN_FILE CMAKE_PREFIX_PATH
-"$python" -c 'import sys, sysconfig, platform, ensurepip, venv; from pathlib import Path; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 11), "CPython 3.11 required"; assert sys.platform == "linux" and platform.machine() == "x86_64", "Linux x86_64 required"; assert (Path(sysconfig.get_path("include")) / "Python.h").is_file(), "Python.h missing"'
+"$python" -c 'import sys, sysconfig, platform, ensurepip, venv; from pathlib import Path; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 11), "CPython 3.11 required"; assert sys.platform == "linux" and platform.machine() == "x86_64", "Linux x86_64 required"; assert (Path(sysconfig.get_path("include")) / "Python.h").is_file(), "Python.h missing"; print(sys.version, sys.executable)'
 for tool in gcc g++ dpkg-deb; do
     command -v "$tool" >/dev/null || { echo "Missing system tool: $tool" >&2; exit 1; }
 done
@@ -29,7 +29,7 @@ export PATH="$env_dir/bin:$cuda/bin:$PATH"
 export PIP_CONFIG_FILE=/dev/null PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONNOUSERSITE=1
 "$python" -m pip install --no-cache-dir --find-links "$files" \
     cmake==3.28.3 ninja==1.13.0 scikit-build-core==1.1.2 pybind11==3.0.2 \
-    numpy==2.4.6 scipy==1.17.1 trimesh==4.12.2 usd-core==26.3 \
+    numpy==2.4.6 scipy==1.17.1 trimesh==4.12.2 usd-core==26.3 newton-usd-schemas==0.5.0 \
     pycollada==0.9.3 Pillow==12.1.1 onnx==1.23.2 matplotlib==3.11.2 nvidia-ml-py==13.615.71
 
 sdk="$env_dir/sdk"

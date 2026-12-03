@@ -2,20 +2,15 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
-with_newton=false
-if [[ ${1:-} == --with-newton ]]; then
-    with_newton=true
-    shift
-fi
 active=false
 if [[ ${1:-} == --active ]]; then
-    (( $# <= 2 )) || { echo "Usage: bash install.sh [--with-newton] --active [DOWNLOAD_DIR]" >&2; exit 2; }
+    (( $# <= 2 )) || { echo "Usage: bash install.sh --active [DOWNLOAD_DIR]" >&2; exit 2; }
     active=true
     env_dir=$(realpath -e -- "${VIRTUAL_ENV:?Activate the clean Python 3.11.14 venv first}")
     files=$(realpath -m -- "${2:-$root/downloads}")
     python="$env_dir/bin/python"
 else
-    (( $# == 1 || $# == 2 )) || { echo "Usage: bash install.sh [--with-newton] DOWNLOAD_DIR [NEW_VENV_DIR]" >&2; exit 2; }
+    (( $# == 1 || $# == 2 )) || { echo "Usage: bash install.sh DOWNLOAD_DIR [NEW_VENV_DIR]" >&2; exit 2; }
     files=$(realpath -e -- "$1")
     env_dir=$(realpath -m -- "${2:-$HOME/beihang}")
 fi
@@ -69,7 +64,7 @@ fi
 python="$env_dir/bin/python"
 export PATH="$env_dir/bin:$cuda/bin:$PATH"
 export PIP_CONFIG_FILE=/dev/null PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONNOUSERSITE=1
-awk -F '\t' -v with_newton="$with_newton" '$3 ~ /\.whl$/ && ($6 != "newton" || with_newton == "true") { print $1 "==" $2 " --hash=sha256:" $4 }' \
+awk -F '\t' '$3 ~ /\.whl$/ { print $1 "==" $2 " --hash=sha256:" $4 }' \
     "$root/dependencies.tsv" > "$work/requirements.txt"
 "$python" -m pip install --no-index --no-cache-dir --find-links "$files" \
     --require-hashes --force-reinstall -r "$work/requirements.txt"
@@ -92,9 +87,6 @@ cmake --install "$work/hull-build"
 
 "$python" "$root/portable.py" "$env_dir" "$files/cpython-3.11.14-linux-x86_64.tar.gz" "$cuda"
 "$python" -m pip check
-"$python" -c 'import numpy, scipy, trimesh, pxr.Usd, collada, PIL, onnx, matplotlib, pynvml, psutil, networkx, open3d; print("Python imports OK")'
-if [[ $with_newton == true ]]; then
-    "$python" -c 'import newton, warp; print("Newton", newton.__version__, "Warp", warp.__version__)'
-fi
+"$python" -c 'import numpy, scipy, trimesh, pxr.Usd, collada, PIL, onnx, matplotlib, pynvml, psutil, open3d; print("Python imports OK")'
 created_env=
 printf 'Activate for building: source %q\n' "$env_dir/build-env.sh"

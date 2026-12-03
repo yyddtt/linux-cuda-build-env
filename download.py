@@ -49,7 +49,7 @@ def fetch(row, directory, check_only):
 def pack(rows, directory, output):
     root = Path(__file__).resolve().parent
     package = "linux-cuda-build-env"
-    entries = [(root / name, name) for name in ("README.md", "dependencies.tsv", "download.py", "install.sh")]
+    entries = [(root / name, name) for name in ("README.md", "dependencies.tsv", "download.py", "install.sh", "portable.py")]
     entries.extend((directory / row["filename"], "downloads/" + row["filename"]) for row in rows)
     if output.resolve() in {p.resolve() for p, _ in entries}:
         raise ValueError("Choose an archive path separate from its inputs.")
@@ -60,7 +60,7 @@ def pack(rows, directory, output):
             for path, name in entries:
                 info = tarfile.TarInfo(f"{package}/{name}")
                 info.size = path.stat().st_size
-                info.mode = 0o755 if name in ("download.py", "install.sh") else 0o644
+                info.mode = 0o755 if name in ("download.py", "install.sh", "portable.py") else 0o644
                 with path.open("rb") as source:
                     archive.addfile(info, source)
         checksum = digest(temp)

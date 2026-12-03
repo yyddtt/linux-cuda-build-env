@@ -1,40 +1,66 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (( $# < 1 || $# > 2 )); then
-    echo "Usage: bash install.sh DOWNLOAD_DIR [NEW_VENV_DIR]" >&2
-    exit 2
-fi
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
-files=$(realpath -e -- "$1")
-env_dir=$(realpath -m -- "${2:-$HOME/beihang}")
-cuda=$(realpath -e -- "${CUDA_HOME:-/usr/local/cuda-12.8}")
-python=${PYTHON311:-python3.11}
-if [[ -z ${PYTHON311:-} ]] && ! command -v python3.11 >/dev/null; then
-    python=python
+active=false
+if [[ ${1:-} == --active ]]; then
+    (( $# <= 2 )) || { echo "Usage: bash install.sh --active [DOWNLOAD_DIR]" >&2; exit 2; }
+    active=true
+    env_dir=$(realpath -e -- "${VIRTUAL_ENV:?Activate the clean Python 3.11.14 venv first}")
+    files=$(realpath -m -- "${2:-$root/downloads}")
+    python="$env_dir/bin/python"
+else
+    (( $# == 1 || $# == 2 )) || { echo "Usage: bash install.sh DOWNLOAD_DIR [NEW_VENV_DIR]" >&2; exit 2; }
+    files=$(realpath -e -- "$1")
+    env_dir=$(realpath -m -- "${2:-$HOME/beihang}")
+    python=${PYTHON311:-python3.11}
+    if [[ -z ${PYTHON311:-} ]] && ! command -v python3.11 >/dev/null; then
+        python=python
+    fi
+fi
+cuda=${CUDA_HOME:-/usr/local/cuda-12.8}
+if [[ -z ${CUDA_HOME:-} ]] && command -v nvcc >/dev/null; then
+    cuda=$(dirname "$(dirname "$(realpath -e -- "$(command -v nvcc)")")")
 fi
 unset PYTHONHOME PYTHONPATH CMAKE_TOOLCHAIN_FILE CMAKE_PREFIX_PATH
-"$python" -c 'import sys, sysconfig, platform, ensurepip, venv; from pathlib import Path; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 11), "CPython 3.11 required"; assert sys.platform == "linux" and platform.machine() == "x86_64", "Linux x86_64 required"; assert (Path(sysconfig.get_path("include")) / "Python.h").is_file(), "Python.h missing"; print(sys.version, sys.executable)'
+"$python" - "$active" "$env_dir" <<'PY_CHECK'
+import platform, sys
+from pathlib import Path
+if sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 11, 14):
+    raise SystemExit("CPython 3.11.14 required")
+if sys.platform != "linux" or platform.machine() != "x86_64":
+    raise SystemExit("Linux x86_64 required")
+if sys.argv[1] == "true" and (sys.prefix == sys.base_prefix or Path(sys.prefix).resolve() != Path(sys.argv[2])):
+    raise SystemExit("Activate a Python venv before using --active")
+PY_CHECK
 for tool in gcc g++ dpkg-deb; do
     command -v "$tool" >/dev/null || { echo "Missing system tool: $tool" >&2; exit 1; }
 done
-"$cuda/bin/nvcc" --version
-"$python" "$root/download.py" --check-only "$files"
-
-mkdir -p -- "$(dirname "$env_dir")"
-mkdir -- "$env_dir"
-"$python" -m venv "$env_dir"
+nvcc_version=$("$cuda/bin/nvcc" --version)
+printf '%s\n' "$nvcc_version"
+if [[ $nvcc_version != *"release 12.8,"* ]]; then
+    echo "CUDA Toolkit 12.8 required" >&2
+    exit 1
+fi
+if [[ $active == true ]]; then
+    "$python" "$root/download.py" "$files"
+else
+    "$python" "$root/download.py" --check-only "$files"
+    mkdir -p -- "$(dirname "$env_dir")"
+    mkdir -- "$env_dir"
+    "$python" -m venv "$env_dir"
+fi
 python="$env_dir/bin/python"
 export PATH="$env_dir/bin:$cuda/bin:$PATH"
 export PIP_CONFIG_FILE=/dev/null PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONNOUSERSITE=1
-"$python" -m pip install --no-cache-dir --find-links "$files" \
-    cmake==3.28.3 ninja==1.13.0 scikit-build-core==1.1.2 pybind11==3.0.2 \
-    numpy==2.4.6 scipy==1.17.1 trimesh==4.12.2 usd-core==26.3 newton-usd-schemas==0.5.0 \
-    pycollada==0.9.3 Pillow==12.1.1 onnx==1.23.2 matplotlib==3.11.2 nvidia-ml-py==13.615.71
-
-sdk="$env_dir/sdk"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+awk -F '\t' '$3 ~ /\.whl$/ { print $1 "==" $2 " --hash=sha256:" $4 }' \
+    "$root/dependencies.tsv" > "$work/requirements.txt"
+"$python" -m pip install --no-index --no-cache-dir --find-links "$files" \
+    --require-hashes --force-reinstall -r "$work/requirements.txt"
+
+sdk="$env_dir/sdk"
 mkdir -p "$sdk"
 dpkg-deb -x "$files/libeigen3-dev_3.4.0-4build0.1_all.deb" "$sdk"
 tar -xf "$files/nvidia-mathdx-25.12.1-cuda12.tar.gz" -C "$sdk"
@@ -50,12 +76,7 @@ cmake -S "$work/qhull-d1c2fc0caa5f644f3a0f220290d4a868c68ed4f6" -B "$work/hull-b
 cmake --build "$work/hull-build"
 cmake --install "$work/hull-build"
 
-{
-    printf 'source %q\n' "$env_dir/bin/activate"
-    printf 'export CUDA_HOME=%q\n' "$cuda"
-    printf 'export CMAKE_PREFIX_PATH=%q${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}\n' "$sdk:$sdk/usr:$sdk/nvidia-mathdx-25.12.1-cuda12/nvidia/mathdx/25.12"
-    printf '%s\n' 'export PATH="$CUDA_HOME/bin:$PATH"' 'export LD_LIBRARY_PATH="$CUDA_HOME/targets/x86_64-linux/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"'
-} > "$env_dir/build-env.sh"
+"$python" "$root/portable.py" "$env_dir" "$files/cpython-3.11.14-linux-x86_64.tar.gz" "$cuda"
 "$python" -m pip check
 "$python" -c 'import numpy, scipy, trimesh, pxr.Usd, collada, PIL, onnx, matplotlib, pynvml; print("Python imports OK")'
 printf 'Activate for building: source %q\n' "$env_dir/build-env.sh"

@@ -1,8 +1,8 @@
 # Linux CUDA 离线开发环境
 
-供现场技术人员审核、下载并在 Ubuntu x86_64 上安装。联网电脑下载第三方软件包，比赛机使用这些文件创建独立的 CPython 3.11 虚拟环境及 CMake 开发库。
+使用 CUDA Toolkit 12.8 和 CPython 3.11，在 Ubuntu x86_64 上离线创建开发环境。
 
-## 审核清单
+## 依赖清单
 
 [dependencies.tsv](dependencies.tsv) 逐文件记录名称、版本、文件名、SHA-256 和官方下载地址。共 **29 个文件，187,593,420 字节（约 179 MiB）**。下载地址来自 PyPI 的文件服务、Ubuntu 软件源、GitHub 上的项目源代码与 NVIDIA 官方下载站。
 
@@ -12,9 +12,9 @@
 | Python 构建工具 | CMake 3.28.3、Ninja 1.13.0、scikit-build-core 1.1.2、pybind11 3.0.2 |
 | Python 运行库 | NumPy、SciPy、trimesh、USD、pycollada、Pillow、ONNX、Matplotlib、NVIDIA NVML Python 绑定及其依赖。构建和运行合计 25 个 wheel，完整版本在清单中 |
 
-使用 MathDx 前可查看 [NVIDIA 下载页和许可](https://developer.nvidia.com/cusolverdx-downloads)。下载脚本按清单从各发布方取得原始文件。
+[NVIDIA MathDx 下载与许可](https://developer.nvidia.com/cusolverdx-downloads)
 
-## 赛机预装条件
+## 系统要求
 
 - Ubuntu x86_64（验证环境为 24.04），可用的 NVIDIA 驱动及 CUDA Toolkit 12.8，含 `nvcc`。
 - GCC/G++（验证环境为 GCC 13）、Bash、GNU tar 和 `dpkg-deb`。
@@ -30,9 +30,9 @@ python3 download.py downloads
 
 Windows 可用 `py -3.11 download.py downloads`。显示 `Verified 29 files.` 表示全部文件通过校验。下载中断后可重跑同一命令，脚本会复用已通过校验的文件。
 
-## 2. 拷贝到比赛机
+## 2. 复制文件
 
-把以下内容复制到比赛机本地磁盘的同一个文件夹。保留 `downloads/` 内的原文件名。
+将以下文件和整个 `downloads/` 目录复制到目标机器上，保留目录结构。
 
 ```text
 linux-cuda-build-env/
@@ -43,9 +43,9 @@ linux-cuda-build-env/
 └── downloads/              # 29 个已校验的文件
 ```
 
-## 3. 在比赛机离线安装
+## 3. 离线安装
 
-在上面的 `linux-cuda-build-env/` 文件夹打开 Bash。如已进入一个提供 Python 3.11 的基础环境，可以用它创建独立的虚拟环境。
+在 `linux-cuda-build-env/` 目录执行以下命令。
 
 ```bash
 nvidia-smi
@@ -57,9 +57,9 @@ python3.11 download.py --check-only downloads
 bash install.sh downloads "$HOME/build-env"
 ```
 
-选择一个新的环境目录。如果现场的 3.11 解释器名为 `python`，把上面的 `python3.11` 改成 `python`，并用 `PYTHON311="$(command -v python)" bash install.sh downloads "$HOME/build-env"` 安装。CUDA Toolkit 路径不同时，先设置 `CUDA_HOME`。
+安装目标应为新目录。如果 3.11 解释器名为 `python`，把上面的 `python3.11` 改成 `python`，并用 `PYTHON311="$(command -v python)" bash install.sh downloads "$HOME/build-env"` 安装。CUDA Toolkit 路径不同时，先设置 `CUDA_HOME`。
 
-脚本重新校验所有输入，通过 pip 从本地 wheel 安装 Python 依赖；在虚拟环境的 `sdk/` 内准备 Eigen 与 MathDx，并从清单指定的源代码编译安装 TinyXML2 和 Qhull。正常结束时会显示 `Python imports OK`。
+脚本校验输入文件，通过 pip 从本地 wheel 安装 Python 依赖。Eigen、MathDx 以及从源码编译的 TinyXML2 和 Qhull 安装在虚拟环境的 `sdk/` 目录中。安装完成后显示 `Python imports OK`。
 
 ## 4. 启用并检查
 

@@ -56,7 +56,7 @@ def pack(rows, directory, output):
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as stream:
         temp = Path(stream.name)
     try:
-        with tarfile.open(temp, "w", format=tarfile.USTAR_FORMAT) as archive:
+        with tarfile.open(temp, "w", format=tarfile.PAX_FORMAT) as archive:
             for path, name in entries:
                 info = tarfile.TarInfo(f"{package}/{name}")
                 info.size = path.stat().st_size

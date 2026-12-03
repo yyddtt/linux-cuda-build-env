@@ -16,7 +16,7 @@ Windows 执行下面的命令。
 py -3 download.py downloads --pack linux-cuda-build-env-offline.tar
 ```
 
-脚本按清单下载 31 个文件，校验各文件的 SHA-256，然后将原件、清单和安装脚本写入 `linux-cuda-build-env-offline.tar`，并打印整包的 SHA-256。将这个 tar 拷到离线机的本地磁盘。
+脚本按清单下载依赖，校验各文件的 SHA-256，然后将原件、清单和安装脚本写入 `linux-cuda-build-env-offline.tar`，并打印整包的 SHA-256。将这个 tar 拷到离线机的本地磁盘。
 
 ## 2. 离线创建环境
 
@@ -30,6 +30,14 @@ bash ./linux-cuda-build-env/install.sh ./linux-cuda-build-env/downloads ./beihan
 ```
 
 安装脚本校验本地清单，创建虚拟环境，从本地 wheel 安装 Python 包，在 `beihang/sdk/` 部署 Eigen 和 MathDx，并从随包源码编译 TinyXML2 和 Qhull。工具链默认使用本机的 `/usr/local/cuda-12.8`，也可通过当前 PATH 中的 nvcc 识别。其他安装位置可在运行安装脚本和激活环境前设置 `CUDA_HOME`。
+
+需要从同一份原件另建含 Newton 1.6.0 和 Warp 1.17.0 的环境时，执行下面的命令。该环境也包含 Open3D 和通用运行依赖。
+
+```bash
+bash ./linux-cuda-build-env/install.sh --with-newton ./linux-cuda-build-env/downloads ./newton-env
+source ./newton-env/build-env.sh
+python -c 'import newton, warp; print(newton.__version__, warp.__version__)'
+```
 
 ## 3. 激活并检查
 
@@ -45,6 +53,8 @@ nvcc --version
 
 ## 依赖清单
 
-[dependencies.tsv](dependencies.tsv) 列出每个原件的版本、下载地址和 SHA-256。31 个文件包括 26 个 Python wheel、CPython 3.11.14 运行时、Eigen 3.4.0、TinyXML2 11.0.0、Qhull 固定版本和 NVIDIA MathDx 25.12.1 CUDA 12。Python 构建工具包括 pybind11 3.0.2、CMake 3.28.3、Ninja 1.13.0 和 scikit-build-core 1.1.2。[CPython 运行时发布页](https://github.com/astral-sh/python-build-standalone/releases/tag/20251209) · [NVIDIA MathDx 下载与许可](https://developer.nvidia.com/cusolverdx-downloads)
+[dependencies.tsv](dependencies.tsv) 列出每个原件的版本、下载地址、SHA-256 和安装组。`common` 用于两种环境，`newton` 由 `--with-newton` 启用。清单包含 CPython 3.11.14、Eigen 3.4.0、TinyXML2 11.0.0、Qhull 固定版本、NVIDIA MathDx 25.12.1 CUDA 12 及 Python wheel。Python 构建工具包括 pybind11 3.0.2、CMake 3.28.3、Ninja 1.13.0 和 scikit-build-core 1.1.2。[CPython 运行时发布页](https://github.com/astral-sh/python-build-standalone/releases/tag/20251209) · [NVIDIA MathDx 下载与许可](https://developer.nvidia.com/cusolverdx-downloads)
+
+通用运行依赖包括 NumPy 2.4.6、SciPy 1.17.1、trimesh 4.12.2、Pillow、psutil、nvidia-ml-py、NetworkX 和 Open3D。Pillow 的导入名是 `PIL`，nvidia-ml-py 是 `pynvml`，warp-lang 是 `warp`。
 
 已有干净的 CPython 3.11.14 虚拟环境时，也可在联网 Ubuntu 上激活它，执行 `bash install.sh --active`。复制整个准备好的环境时，保留隐藏文件、符号链接和执行权限，再从新目录执行 `source ./beihang/build-env.sh`。

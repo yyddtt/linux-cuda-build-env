@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 2 ]]; then
-    echo "Usage: bash install.sh DOWNLOAD_DIR NEW_VENV_DIR" >&2
+if (( $# < 1 || $# > 2 )); then
+    echo "Usage: bash install.sh DOWNLOAD_DIR [NEW_VENV_DIR]" >&2
     exit 2
 fi
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 files=$(realpath -e -- "$1")
-env_dir=$(realpath -m -- "$2")
+env_dir=$(realpath -m -- "${2:-$HOME/beihang}")
 cuda=$(realpath -e -- "${CUDA_HOME:-/usr/local/cuda-12.8}")
 python=${PYTHON311:-python3.11}
 if [[ -z ${PYTHON311:-} ]] && ! command -v python3.11 >/dev/null; then

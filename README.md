@@ -53,10 +53,10 @@ gcc --version
 g++ --version
 python3.11 -c 'import sys, sysconfig, venv, ensurepip; from pathlib import Path; print(sys.version); print("Python.h", (Path(sysconfig.get_path("include")) / "Python.h").is_file())'
 python3.11 download.py --check-only downloads
-bash install.sh downloads "$HOME/build-env"
+bash install.sh downloads
 ```
 
-安装目标应为新目录。如果 3.11 解释器名为 `python`，把上面的 `python3.11` 改成 `python`，并用 `PYTHON311="$(command -v python)" bash install.sh downloads "$HOME/build-env"` 安装。CUDA Toolkit 路径不同时，先设置 `CUDA_HOME`。
+默认创建虚拟环境 `$HOME/beihang`。若要安装在其他磁盘，可将新的目标路径作为第二个参数，例如 `bash install.sh downloads /data/beihang`。如果 3.11 解释器名为 `python`，把上面的 `python3.11` 改成 `python`，并用 `PYTHON311="$(command -v python)" bash install.sh downloads` 安装。CUDA Toolkit 路径不同时，先设置 `CUDA_HOME`。
 
 脚本校验输入文件，通过 pip 从本地 wheel 安装 Python 依赖。Eigen、MathDx 以及从源码编译的 TinyXML2 和 Qhull 安装在虚拟环境的 `sdk/` 目录中。安装完成后显示 `Python imports OK`。
 
@@ -65,7 +65,7 @@ bash install.sh downloads "$HOME/build-env"
 每次打开新的构建终端执行以下命令。
 
 ```bash
-source "$HOME/build-env/build-env.sh"
+source "$HOME/beihang/build-env.sh"
 python -m pip check
 python -c 'import sys; print(sys.executable)'
 cmake --version
